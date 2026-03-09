@@ -1,0 +1,46 @@
+# Example Nginx config for static speedtest deployment + efficient large-file serving
+# Place in /etc/nginx/conf.d/speedtest.conf (or adapt to your environment)
+
+server {
+    listen 80;
+    server_name speedtest.example.com;
+
+    root /var/www/speedtest;
+    index index.html;
+
+    # Static site
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Large file optimization (for node servers hosting 1G.bin/10G.bin)
+    sendfile on;
+    tcp_nopush on;
+    tcp_nodelay on;
+    aio threads;
+    directio 8m;
+    output_buffers 1 512k;
+    keepalive_timeout 65;
+    keepalive_requests 1000;
+
+    # Reduce buffering delay for speed tests
+    proxy_buffering off;
+
+    # CORS for cross-node testing
+    add_header Access-Control-Allow-Origin * always;
+    add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;
+    add_header Access-Control-Allow-Headers "Range, Content-Type, Accept" always;
+    add_header Access-Control-Expose-Headers "Content-Length, Content-Range" always;
+
+    if ($request_method = OPTIONS) {
+        return 204;
+    }
+
+    # Large test files
+    location ~* \.(bin)$ {
+        types { application/octet-stream bin; }
+        default_type application/octet-stream;
+        expires -1;
+        add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0";
+    }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Speedtest Web</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <h1>Speedtest Web</h1>
+        <div class="network-meta">
+          <span id="ip-version">Detecting IP version...</span>
+          <span id="connection-info"></span>
+        </div>
+      </header>
+
+      <main class="card">
+        <section class="controls">
+          <label for="node-select">Test Node</label>
+          <div class="control-row">
+            <select id="node-select" aria-label="Select test node"></select>
+            <button id="auto-node-btn" class="ghost">Auto Select</button>
+          </div>
+          <p id="node-latency" class="hint">Node latency: -</p>
+        </section>
+
+        <section class="meter-section">
+          <div class="meter-wrap">
+            <svg class="meter" viewBox="0 0 220 220" role="img" aria-label="Speed meter">
+              <defs>
+                <linearGradient id="meterGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#3e80ff" />
+                  <stop offset="100%" stop-color="#00d4a7" />
+                </linearGradient>
+              </defs>
+              <circle class="meter-bg" cx="110" cy="110" r="88"></circle>
+              <circle id="meter-progress" class="meter-progress" cx="110" cy="110" r="88"></circle>
+            </svg>
+            <div class="speed-readout">
+              <span id="speed-value">0.00</span>
+              <small>Mbps</small>
+              <p id="test-status">Ready</p>
+            </div>
+          </div>
+          <button id="start-btn" class="start-btn">Go</button>
+        </section>
+
+        <section class="stats-grid">
+          <article>
+            <h2>Ping</h2>
+            <p><span id="ping-value">-</span> ms</p>
+          </article>
+          <article>
+            <h2>Download</h2>
+            <p><span id="download-value">0.00</span> Mbps</p>
+          </article>
+          <article>
+            <h2>Node</h2>
+            <p id="node-value">-</p>
+          </article>
+        </section>
+
+        <section class="graph-section">
+          <h2>Real-time Speed Graph</h2>
+          <canvas id="speed-graph" width="900" height="240" aria-label="Real time speed chart"></canvas>
+        </section>
+      </main>
+    </div>
+
+    <script src="speedtest.js"></script>
+  </body>
+</html>

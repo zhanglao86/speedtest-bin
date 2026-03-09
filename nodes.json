@@ -1,0 +1,5 @@
+[
+  { "name": "Tokyo AWS", "url": "https://tokyo.example.com/1G.bin" },
+  { "name": "Singapore AWS", "url": "https://sg.example.com/1G.bin" },
+  { "name": "Los Angeles", "url": "https://la.example.com/1G.bin" }
+]
