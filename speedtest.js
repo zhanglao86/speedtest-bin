@@ -305,14 +305,13 @@ async function runDownloadTest() {
 }
 
 startBtn.addEventListener("click", runDownloadTest);
-autoNodeBtn.addEventListener("click", () => autoSelectNode(false));
+autoNodeBtn.addEventListener("click", autoSelectNode);
 nodeSelect.addEventListener("change", updateSelectedNode);
 
 (async function init() {
   meterProgress.style.strokeDasharray = METER_CIRCUMFERENCE.toString();
   meterProgress.style.strokeDashoffset = METER_CIRCUMFERENCE.toString();
+  detectNetworkInfo();
   drawGraph();
-  await detectNetworkInfo();
   await loadNodes();
-  if (statusMini.textContent === "Idle") statusMini.textContent = "Ready";
 })();
