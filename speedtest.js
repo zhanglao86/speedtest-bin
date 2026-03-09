@@ -12,11 +12,14 @@ const ipVersionEl = document.getElementById("ip-version");
 const connectionInfoEl = document.getElementById("connection-info");
 const graphCanvas = document.getElementById("speed-graph");
 const graphCtx = graphCanvas.getContext("2d");
+const testProgress = document.getElementById("test-progress");
+const statusMini = document.getElementById("status-mini");
 
-const METER_CIRCUMFERENCE = 2 * Math.PI * 88;
+const METER_CIRCUMFERENCE = 2 * Math.PI * 124;
 const MAX_METER_MBPS = 1000;
 const TEST_DURATION_MS = 12000;
 const GRAPH_POINTS = 80;
+const REQUEST_TIMEOUT_MS = 5000;
 
 let nodes = [];
 let graphPoints = [];
@@ -33,11 +36,49 @@ function setSpeed(mbps) {
 
   const clamped = Math.min(safe, MAX_METER_MBPS);
   const ratio = clamped / MAX_METER_MBPS;
-  const offset = METER_CIRCUMFERENCE * (1 - ratio);
-  meterProgress.style.strokeDashoffset = offset.toString();
+  meterProgress.style.strokeDashoffset = (METER_CIRCUMFERENCE * (1 - ratio)).toString();
 }
 
-function detectNetworkInfo() {
+function setProgress(percent) {
+  const safe = Math.max(0, Math.min(100, percent));
+  testProgress.style.width = `${safe}%`;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function detectIPVersions() {
+  let v4 = false;
+  let v6 = false;
+
+  try {
+    const res4 = await fetchWithTimeout("https://api.ipify.org?format=json", { cache: "no-store" }, 2500);
+    v4 = res4.ok;
+  } catch (_) {
+    v4 = false;
+  }
+
+  try {
+    const res6 = await fetchWithTimeout("https://api64.ipify.org?format=json", { cache: "no-store" }, 2500);
+    v6 = res6.ok;
+  } catch (_) {
+    v6 = false;
+  }
+
+  if (v4 && v6) return "IPv4 / IPv6";
+  if (v4) return "IPv4 only";
+  if (v6) return "IPv6 only";
+  return "Unavailable (blocked or offline)";
+}
+
+async function detectNetworkInfo() {
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   if (conn) {
     const downlink = conn.downlink ? `${conn.downlink} Mbps` : "unknown downlink";
@@ -47,8 +88,9 @@ function detectNetworkInfo() {
     connectionInfoEl.textContent = "Client network info unavailable";
   }
 
-  const supportsV6 = typeof WebSocket === "function";
-  ipVersionEl.textContent = `IP capability: IPv4 ${supportsV6 ? "/ IPv6 compatible browser stack" : "only"}`;
+  ipVersionEl.textContent = "IP capability: detecting...";
+  const version = await detectIPVersions();
+  ipVersionEl.textContent = `IP capability: ${version}`;
 }
 
 function resetGraph() {
@@ -58,9 +100,7 @@ function resetGraph() {
 
 function pushGraphPoint(speed) {
   graphPoints.push(speed);
-  if (graphPoints.length > GRAPH_POINTS) {
-    graphPoints.shift();
-  }
+  if (graphPoints.length > GRAPH_POINTS) graphPoints.shift();
   drawGraph();
 }
 
@@ -81,9 +121,7 @@ function drawGraph() {
     graphCtx.stroke();
   }
 
-  if (!graphPoints.length) {
-    return;
-  }
+  if (!graphPoints.length) return;
 
   const maxVal = Math.max(50, ...graphPoints) * 1.15;
   const step = width / Math.max(1, GRAPH_POINTS - 1);
@@ -100,16 +138,28 @@ function drawGraph() {
   graphCtx.stroke();
 }
 
-async function loadNodes() {
-  try {
-    const response = await fetch("nodes.json", { cache: "no-store" });
-    nodes = await response.json();
-  } catch (error) {
-    console.error("Failed to load nodes:", error);
-    testStatus.textContent = "Failed to load nodes.json";
-    return;
+async function measureLatency(url, samples = 3) {
+  const runs = [];
+
+  for (let i = 0; i < samples; i += 1) {
+    const start = performance.now();
+    try {
+      const res = await fetchWithTimeout(
+        cacheBustedUrl(url),
+        { method: "HEAD", mode: "cors", cache: "no-store" },
+        REQUEST_TIMEOUT_MS
+      );
+      if (res.ok) runs.push(performance.now() - start);
+    } catch (_) {
+      // ignore failed sample
+    }
   }
 
+  if (!runs.length) return 9999;
+  return runs.reduce((a, b) => a + b, 0) / runs.length;
+}
+
+async function populateNodeSelect() {
   nodeSelect.innerHTML = "";
   nodes.forEach((node, index) => {
     const option = document.createElement("option");
@@ -117,40 +167,36 @@ async function loadNodes() {
     option.textContent = node.name;
     nodeSelect.appendChild(option);
   });
-
-  if (nodes.length) {
-    nodeValue.textContent = nodes[0].name;
-    const ping = await measureLatency(nodes[0].url);
-    pingValue.textContent = ping.toFixed(1);
-    nodeLatency.textContent = `Node latency: ${ping.toFixed(1)} ms`;
-  }
 }
 
-async function measureLatency(url, samples = 3) {
-  const runs = [];
-  for (let i = 0; i < samples; i += 1) {
-    const start = performance.now();
-    try {
-      await fetch(cacheBustedUrl(url), {
-        method: "GET",
-        mode: "cors",
-        cache: "no-store",
-        headers: { Range: "bytes=0-0" },
-      });
-      runs.push(performance.now() - start);
-    } catch (error) {
-      runs.push(9999);
-    }
+async function loadNodes() {
+  try {
+    const response = await fetch("nodes.json", { cache: "no-store" });
+    const parsed = await response.json();
+    nodes = parsed.filter((n) => typeof n?.name === "string" && typeof n?.url === "string");
+  } catch (error) {
+    console.error("Failed to load nodes:", error);
+    testStatus.textContent = "Failed to load nodes.json";
+    statusMini.textContent = "Error";
+    return;
   }
-  const valid = runs.filter((v) => Number.isFinite(v) && v < 9999);
-  if (!valid.length) return 9999;
-  return valid.reduce((a, b) => a + b, 0) / valid.length;
+
+  await populateNodeSelect();
+  if (!nodes.length) {
+    testStatus.textContent = "No valid nodes in nodes.json";
+    statusMini.textContent = "No Node";
+    return;
+  }
+
+  nodeValue.textContent = nodes[0].name;
+  await autoSelectNode(true);
 }
 
-async function autoSelectNode() {
+async function autoSelectNode(silent = false) {
   if (!nodes.length) return;
   autoNodeBtn.disabled = true;
-  testStatus.textContent = "Testing node latency...";
+  if (!silent) testStatus.textContent = "Testing node latency...";
+  if (!silent) statusMini.textContent = "Selecting";
 
   const results = await Promise.all(
     nodes.map(async (node, index) => ({
@@ -160,15 +206,13 @@ async function autoSelectNode() {
     }))
   );
 
-  const best = results.reduce((prev, current) =>
-    current.latency < prev.latency ? current : prev
-  );
-
+  const best = results.reduce((prev, current) => (current.latency < prev.latency ? current : prev));
   nodeSelect.value = String(best.index);
   pingValue.textContent = best.latency.toFixed(1);
   nodeLatency.textContent = `Node latency: ${best.latency.toFixed(1)} ms`;
   nodeValue.textContent = best.node.name;
   testStatus.textContent = `Auto selected: ${best.node.name}`;
+  statusMini.textContent = "Ready";
   autoNodeBtn.disabled = false;
 }
 
@@ -187,17 +231,25 @@ async function runDownloadTest() {
   if (!node) return;
 
   setSpeed(0);
+  setProgress(0);
   resetGraph();
   startBtn.disabled = true;
   testStatus.textContent = "Running download test...";
+  statusMini.textContent = "Testing";
 
   const controller = new AbortController();
   const startedAt = performance.now();
   let totalBytes = 0;
+  let hadError = false;
+  let lastMark = performance.now();
+  let lastBytes = 0;
 
-  const timeoutId = setTimeout(() => {
-    controller.abort();
-  }, TEST_DURATION_MS);
+  const progressTimer = setInterval(() => {
+    const elapsed = performance.now() - startedAt;
+    setProgress((elapsed / TEST_DURATION_MS) * 100);
+  }, 100);
+
+  const timeoutId = setTimeout(() => controller.abort(), TEST_DURATION_MS);
 
   try {
     const response = await fetch(cacheBustedUrl(node.url), {
@@ -207,36 +259,47 @@ async function runDownloadTest() {
       signal: controller.signal,
     });
 
-    if (!response.ok || !response.body) {
-      throw new Error(`HTTP ${response.status}`);
-    }
+    if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
 
     const reader = response.body.getReader();
-
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-
       totalBytes += value.byteLength;
-      const elapsedSec = Math.max((performance.now() - startedAt) / 1000, 0.001);
-      const mbps = (totalBytes * 8) / elapsedSec / 1_000_000;
 
-      setSpeed(mbps);
-      pushGraphPoint(mbps);
+      const now = performance.now();
+      const elapsedChunkSec = Math.max((now - lastMark) / 1000, 0.001);
+      if (elapsedChunkSec >= 0.2) {
+        const chunkBytes = totalBytes - lastBytes;
+        const instantMbps = (chunkBytes * 8) / elapsedChunkSec / 1_000_000;
+        const current = Number(speedValue.textContent) || 0;
+        const smoothed = current * 0.6 + instantMbps * 0.4;
+        setSpeed(smoothed);
+        pushGraphPoint(smoothed);
+        lastMark = now;
+        lastBytes = totalBytes;
+      }
     }
   } catch (error) {
     if (error.name !== "AbortError") {
+      hadError = true;
       console.error(error);
-      testStatus.textContent = "Test failed (see console/CORS settings).";
+      testStatus.textContent = "Test failed (check CORS/URL availability).";
+      statusMini.textContent = "Failed";
     }
   } finally {
+    clearInterval(progressTimer);
     clearTimeout(timeoutId);
+    setProgress(100);
+
     const elapsedSec = Math.max((performance.now() - startedAt) / 1000, 0.001);
     const finalMbps = (totalBytes * 8) / elapsedSec / 1_000_000;
-
     setSpeed(finalMbps);
     pushGraphPoint(finalMbps);
-    testStatus.textContent = `Completed on ${node.name}`;
+    if (!hadError) {
+      testStatus.textContent = `Completed on ${node.name}`;
+      statusMini.textContent = "Done";
+    }
     startBtn.disabled = false;
   }
 }

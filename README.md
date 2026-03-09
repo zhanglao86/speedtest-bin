@@ -1,105 +1,73 @@
-# Static Speedtest Web (Nginx)
+# NetPulse (Static Demo Homepage)
 
-A complete static web speed test project (HTML + CSS + JavaScript) inspired by speedtest.net style.
+NetPulse 是一个**原创静态测速主页 Demo**，用于展示高质感网络诊断界面（非复刻任何第三方站点）。
 
-## Project Structure
+## Files
 
 ```text
-speedtest/
- ├── index.html
- ├── style.css
- ├── speedtest.js
- ├── nodes.json
- ├── nginx.conf.example
- └── README.md
+.
+├── index.html
+├── style.css
+├── app.js
+├── nodes.json
+└── README.md
 ```
 
-## Features
+## 功能（Demo 逻辑）
 
-- Speedtest-like UI (start button + circular speed meter + progress graph)
-- Real-time download speed display (Mbps)
-- Multi-node selection via `nodes.json`
-- Latency test (ping simulation with `fetch + Range`)
-- Automatic node selection by lowest measured latency
-- IPv4 / IPv6 capability indicator
-- Fully static deployment (no backend required)
+- 全屏暗色科幻风 UI
+- 中央大圆形 GO 启动器
+- 双层环形 + 脉冲动画
+- Glass 风格浮层卡片
+- 指标展示：Ping / Jitter / Download / Upload / Peak
+- 节点选择器 + Auto Pick
+- Testing / Done 状态切换
+- 简易吞吐时间线图（柱形条）
 
-## Quick Deploy on Nginx
+> 当前 `app.js` 是演示数据，不进行真实下载测速。
 
-1. Upload all project files to a web root, e.g.:
-   - `/var/www/speedtest`
-2. Add Nginx server config:
-   - Copy/adapt `nginx.conf.example` to `/etc/nginx/conf.d/speedtest.conf`
-3. Validate and reload Nginx:
+## 本地运行
 
 ```bash
-sudo nginx -t
-sudo systemctl reload nginx
+python3 -m http.server 4173
 ```
 
-4. Open `http://your-domain/`
+浏览器打开：`http://127.0.0.1:4173`
 
-## Configure Nodes
+## 如何替换为真实测速逻辑（多节点文件下载）
 
-Edit `nodes.json`:
+可以把 `runDemoTest()` 替换成真实测速流程，步骤如下：
+
+1. 在 `nodes.json` 中维护测速节点（每个节点提供大文件直链，例如 `1G.bin`）。
+2. 读取当前节点 URL，使用 `fetch(url)` 获取 `ReadableStream`。
+3. 通过 `reader.read()` 循环累积字节数，结合 `performance.now()` 计算实时 Mbps：
+   - `mbps = (bytes * 8) / seconds / 1_000_000`
+4. 每个时间片更新：
+   - `metric-download`
+   - timeline 柱图
+   - peak 值
+5. 上传速率可以：
+   - 用 `POST` 上传固定大小 Blob 到支持上传测试的接口，或
+   - 仅显示占位（如果暂不做上传测试）
+6. latency / jitter：
+   - 对节点做多次 `HEAD` 或小范围 `Range` 请求
+   - 平均耗时作为 ping
+   - 连续耗时差的统计作为 jitter
+7. 测试结束后设置 `Done`，失败时设置 `Failed`。
+
+## nodes.json 示例
 
 ```json
 [
-  { "name": "Tokyo AWS", "url": "https://tokyo.example.com/1G.bin" },
-  { "name": "Singapore AWS", "url": "https://sg.example.com/1G.bin" },
-  { "name": "Los Angeles", "url": "https://la.example.com/1G.bin" }
+  { "name": "Tokyo Edge", "url": "https://tokyo.example.com/1G.bin" },
+  { "name": "Singapore Core", "url": "https://sg.example.com/1G.bin" },
+  { "name": "Frankfurt POP", "url": "https://fra.example.com/1G.bin" }
 ]
 ```
 
-### Add New Server Node
+## 真实部署建议
 
-Add a new object to the array:
-
-```json
-{ "name": "Frankfurt", "url": "https://fra.example.com/1G.bin" }
-```
-
-Rules:
-- URL must be directly downloadable.
-- Node server must allow CORS (`Access-Control-Allow-Origin`).
-- Node should support Range requests for better latency simulation.
-
-## Test File Generation on Node Servers
-
-Generate `1G.bin`:
-
-```bash
-dd if=/dev/zero of=1G.bin bs=1M count=1024
-```
-
-Generate `10G.bin`:
-
-```bash
-dd if=/dev/zero of=10G.bin bs=1M count=10240
-```
-
-Alternative using `fallocate` (faster on many Linux systems):
-
-```bash
-fallocate -l 1G 1G.bin
-fallocate -l 10G 10G.bin
-```
-
-## Recommended Nginx Options for Large Files
-
-Included in `nginx.conf.example`:
-
-- `sendfile on`
-- `tcp_nopush on`
-- `aio threads`
-- `directio`
-- `keepalive_timeout / keepalive_requests`
-
-These help improve large binary file transfer efficiency and consistency during speed tests.
-
-## Notes / Limitations
-
-- Browser-based test accuracy can be affected by CORS, TLS, CDN cache, browser throttling, and local device performance.
-- "Ping" in browser is simulated latency (HTTP request timing), not ICMP ping.
-- IPv4/IPv6 output is capability-oriented in static mode (not authoritative network diagnostics).
-
+- 静态页面可直接放在 Nginx/任何静态托管平台
+- 节点文件服务器需允许 CORS
+- 建议关闭测速文件缓存（`Cache-Control: no-store`）
+- 大文件建议支持 `Range`
