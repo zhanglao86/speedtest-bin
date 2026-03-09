@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NetPulse | Network Diagnostics</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
+    <div class="bg-glow bg-glow-b" aria-hidden="true"></div>
+
+    <header class="topbar glass">
+      <div class="brand-wrap">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <p class="brand">NetPulse</p>
+          <p class="brand-sub">Synthetic Network Observatory</p>
+        </div>
+      </div>
+
+      <nav class="topnav" aria-label="Main Navigation">
+        <a href="#">Overview</a>
+        <a href="#">Diagnostics</a>
+        <a href="#">Insights</a>
+        <a href="#">Nodes</a>
+      </nav>
+    </header>
+
+    <main class="hero">
+      <aside class="telemetry-col left-col">
+        <section class="card metric-card glass">
+          <h2>Ping</h2>
+          <p><span id="metric-ping">--</span> <small>ms</small></p>
+        </section>
+        <section class="card metric-card glass">
+          <h2>Jitter</h2>
+          <p><span id="metric-jitter">--</span> <small>ms</small></p>
+        </section>
+      </aside>
+
+      <section class="launcher-zone">
+        <div class="ring-field">
+          <div class="ring ring-passive ring-1"></div>
+          <div class="ring ring-passive ring-2"></div>
+          <div id="ring-pulse-a" class="ring ring-pulse"></div>
+          <div id="ring-pulse-b" class="ring ring-pulse delay"></div>
+
+          <button id="go-btn" class="go-button" type="button" aria-label="Start NetPulse test">
+            GO
+          </button>
+        </div>
+
+        <div class="hero-readout glass">
+          <p class="state" id="state-label">Ready</p>
+          <p class="speed"><span id="metric-download">0.00</span> <small>Mbps Download</small></p>
+          <p class="speed"><span id="metric-upload">0.00</span> <small>Mbps Upload</small></p>
+        </div>
+
+        <div class="node-panel glass">
+          <label for="node-select">Target Node</label>
+          <div class="node-row">
+            <select id="node-select" aria-label="Select node"></select>
+            <button id="random-node-btn" type="button">Auto Pick</button>
+          </div>
+          <p class="node-meta" id="selected-node">Node: --</p>
+        </div>
+      </section>
+
+      <aside class="telemetry-col right-col">
+        <section class="card metric-card glass">
+          <h2>Download Peak</h2>
+          <p><span id="metric-dl-peak">0.00</span> <small>Mbps</small></p>
+        </section>
+        <section class="card metric-card glass">
+          <h2>Upload Peak</h2>
+          <p><span id="metric-ul-peak">0.00</span> <small>Mbps</small></p>
+        </section>
+      </aside>
+    </main>
+
+    <section class="timeline-wrap glass" aria-label="Live timeline panel">
+      <p>Live Throughput Timeline</p>
+      <div class="timeline" id="timeline"></div>
+    </section>
+
+    <footer class="footer glass">
+      <p>NetPulse demo UI · Original static interface for network test prototyping.</p>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

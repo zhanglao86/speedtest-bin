@@ -1,0 +1,5 @@
+[
+  { "name": "Tokyo Edge", "url": "https://tokyo.example.com/1G.bin" },
+  { "name": "Singapore Core", "url": "https://sg.example.com/1G.bin" },
+  { "name": "Frankfurt POP", "url": "https://fra.example.com/1G.bin" }
+]
